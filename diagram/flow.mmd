@@ -1,0 +1,36 @@
+---
+config:
+  layout: dagre
+---
+flowchart TD
+ subgraph s1["AI"]
+        AIIntent["AI: класифікація intent + entities"]
+        HandleIntent["Виконати дію (замовлення, FAQ, оплата, доставка...)"]
+        Escalate["Ескалація до оператора"]
+  end
+    Start(["Клієнт: Привіт"]) --> DetectChannel["Визначити канал\n(Telegram/Viber/Instagram/Web)"]
+    DetectChannel --> LookupContact{"Contact DB: знайдено контакт?"}
+    LookupContact -- Ні --> AskCreate@{ label: "Запитати: номер телефону / email\\n(або 'продовжити як гість')" }
+    AskCreate --> VerifyContact{"Верифікація контакту\n(SMS/OTP)"}
+    VerifyContact -- Успіх --> CreateContact["Створити Contact у Contact DB"]
+    VerifyContact -- Ні --> GuestMode["Guest session"]
+    GuestMode --> GuestInfo["Доступ тільки до загальної інформації\n(що це за бот, які функції доступні, FAQ)"]
+    GuestInfo --> CloseChat["Закриття діалогу"]
+    LookupContact -- Так --> KnownContact["Завантажити контакт"]
+    CreateContact --> KnownContact
+    KnownContact --> MainMenu["Меню дій: Переглянути мої замовлення | FAQ |  Оператор |  Вільне повідомлення"]
+    MainMenu -- Замовлення --> CallOrderService["Order Service: getOrders"]
+    CallOrderService --> ShowOrder["Показати список замовлень"]
+    MainMenu -- Оператор --> OperatorConsole["Передати чат оператору"]
+    MainMenu -- ✍️ Повідомлення --> FreeMsg["Користувач пише довільний текст"]
+    FreeMsg --> AIIntent
+    AIIntent -- "confidence ≥ 0.6" --> HandleIntent
+    AIIntent -- "confidence &lt; 0.6" --> Escalate
+    Escalate --> SummarizeChat["LLM: згенерувати коротке резюме"] & CloseChat
+    SummarizeChat --> OperatorConsole
+    ShowOrder --> CloseChat
+    HandleIntent --> CloseChat
+    CloseChat --> AskNPS["Запитати NPS (1–5)"]
+    AskNPS --> StoreNPS["Зберегти оцінку у БД"]
+    StoreNPS --> End(["Кінець"])
+    AskCreate@{ shape: rect}

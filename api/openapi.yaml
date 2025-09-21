@@ -1,0 +1,341 @@
+openapi: 3.0.3
+info:
+  title: Contact Db
+  version: 1.1.1
+
+security:
+  - BearerAuth: []
+
+paths:
+  /api/auth/web:
+    post:
+      summary: Create JWT token for service authentication via Web
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        "201":
+          description: Token created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+
+  /api/user/me:
+    get:
+      summary: Get current user info
+      responses:
+        "200":
+          description: User info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        "404":
+          description: User not found
+    delete:
+      summary: Delete current user
+      responses:
+        "204":
+          description: User deleted
+
+  /api/order:
+    get:
+      summary: Get all user orders by date, status, etc.
+      parameters:
+        - in: query
+          name: page_number
+          required: false
+          schema:
+            type: number
+        - in: query
+          name: page_size
+          required: false
+          schema:
+            type: number
+        - in: query
+          name: start_date
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: end_date
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: status
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+      responses:
+        "200":
+          description: List of orders
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageOrder'
+
+  /api/orders/{id}:
+    get:
+      summary: Get order by ID
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Order details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        "404":
+          description: Order not found or access denied
+
+  /api/ai-operator:
+    post:
+      summary: Create chat session with AI operator.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatOperatorCreate'
+      responses:
+        "201":
+          description: Chat session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIResponse'
+
+  /api/chat-operator:
+    post:
+      summary: Create chat session with operator.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatOperatorCreate'
+      responses:
+        "201":
+          description: Chat session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatOperator'
+
+  /api/nps:
+    post:
+      summary: Save NPS feedback
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NPSCreate'
+      responses:
+        "201":
+          description: NPS feedback saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NPS'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    AuthResponse:
+      type: object
+      properties:
+        refresh_token:
+          type: string
+        access_token:
+          type: string
+        user:
+          $ref: '#/components/schemas/User'
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        telegram_user_id:
+          type: string
+          nullable: true
+        viber_user_id:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    UserCreate:
+      type: object
+      required:
+        - phone
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+
+    PageOrder:
+      type: object
+      properties:
+        page_size:
+          type: number
+        total_page:
+          type: number
+        page_number:
+          type: number
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Order'
+
+    Order:
+      type: object
+      properties:
+        id:
+          type: string
+        user_id:
+          type: string
+        status:
+          type: string
+          enum: [pending, processing, completed, cancelled]
+        total_amount:
+          type: number
+          format: float
+        address:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItem'
+
+    OrderItem:
+      type: object
+      properties:
+        id:
+          type: string
+        product_id:
+          type: string
+        name:
+          type: string
+        quantity:
+          type: integer
+        price:
+          type: number
+          format: float
+
+    AIResponse:
+      type: object
+      properties:
+        response:
+          type: string
+        intent:
+          type: string
+          enum: [ "order_status_question", "auth_question", "user_question", "unknown_question" ]
+
+
+    ChatOperatorCreate:
+      type: object
+      properties:
+        chat_context:
+          description: User prompt or context for the chat session
+          type: string
+
+    Operator:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          example: 'order_support'
+        avatar_url:
+          type: string
+          nullable: true
+        rating:
+          type: number
+          format: float
+          minimum: 1
+          maximum: 5
+
+
+    ChatOperator:
+      type: object
+      properties:
+        id:
+          type: string
+        user_id:
+          type: string
+        operator_id:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: [pending, active, closed]
+        operator:
+          $ref: '#/components/schemas/Operator'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    NPS:
+      type: object
+      properties:
+        id:
+          type: string
+        user_id:
+          type: string
+        score:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    NPSCreate:
+      type: object
+      required:
+        - user_id
+        - score
+      properties:
+        score:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
